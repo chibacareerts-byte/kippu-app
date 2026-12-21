@@ -6,21 +6,21 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#1f1f1f",
+  "background_color": "#2f3133",
   "theme_color": "#faf6ec",
   "icons": [
     {
-      "src": "icons/line-192.png",
+      "src": "icons/line2-192.png",
       "sizes": "192x192",
       "type": "image/png"
     },
     {
-      "src": "icons/line-512.png",
+      "src": "icons/line2-512.png",
       "sizes": "512x512",
       "type": "image/png"
     },
     {
-      "src": "icons/line-maskable.png",
+      "src": "icons/line2-maskable.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
