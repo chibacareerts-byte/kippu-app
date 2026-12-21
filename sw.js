@@ -1,5 +1,5 @@
 // 通信がないときも開けるように、画面の部品を端末に置いておく
-const V='kippu-v1',FILES=['./','index.html','css/style.css','js/xlsx.js','js/store.js','js/app.js','manifest.webmanifest','icons/icon-192.png'];
+const V='kippu-v2',FILES=['./','index.html','css/style.css','js/xlsx.js','js/store.js','js/app.js','manifest.webmanifest','icons/icon-192.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(V).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('kippu-')&&x!==V).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{
