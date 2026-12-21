@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#faf6ec" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#191d19" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/icon-180.png">
+<title>出張旅費きっぷ帳</title>
+<meta name="description" content="出張旅費をスマホで入力し、手持ちのExcel様式に書き出すアプリ。データは端末の中だけに保存します。">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&family=Noto+Sans+JP:wght@500&display=swap"><link rel="stylesheet" href="css/style.css">
+</head><body>
+<div class="note" id="status" role="status"><div class="w"><span id="stxt">明細を読み込んでいます…</span></div></div>
+
+<section id="vList"><header><div class="w"><div class="mon"><button data-m="-1" aria-label="前の月">‹</button><h1 class="mname"></h1><button data-m="1" aria-label="次の月">›</button></div>
+<div class="card"><span class="o" data-i="train"></span><div><p id="sumT"></p><p class="tot" id="total">¥0</p></div><div class="rec"><span data-i="doc"></span><p id="cnt"></p></div></div></div></header>
+<div class="note" id="prev" hidden><div class="w"><span id="prevT"></span><button class="btn" id="prevB">開く</button></div></div>
+<main class="w"><div class="hist"><h2><span data-i="clock" style="display:flex"></span>利用履歴</h2><select id="sort" aria-label="並び順"><option value="new">新しい順</option><option value="old">古い順</option></select></div><p class="sub" id="stk" hidden></p><div id="rows"></div></main></section>
+
+<section id="vNew" hidden><header><div class="w row" style="align-items:center"><button class="back" id="back">‹ 戻る</button><h1 id="ftitle">1件入力</h1></div></header>
+<main class="w">
+<div class="row f" id="edit" hidden><button class="btn" type="button" id="dup">今日の日付で複製</button><button class="btn" type="button" id="ret">帰りを追加</button><button class="btn" type="button" id="del" style="color:var(--redtx)">削除</button></div>
+<div id="qk"><h2>前と同じ移動なら、選ぶだけ</h2><p class="sub">下の欄が自動で埋まります</p><div class="strip" id="quick"></div></div>
+<form id="form" novalidate autocomplete="off">
+<div class="step" id="s1"><div id="days"><button type="button" data-d="0">今日</button><button type="button" data-d="-1">昨日</button><button type="button" data-d="-2">おととい</button></div><input type="date" id="date" aria-label="日付"><p class="err" id="eDate"></p></div>
+<div class="step" id="s2"><div class="ch" id="kinds" role="radiogroup" aria-label="区分"></div></div>
+<div class="step" id="leg"><div class="two"><div><label class="l" for="from" id="lFrom">出発</label><input type="text" id="from" maxlength="30" placeholder="例：渋谷"></div><button type="button" id="swap" aria-label="出発と到着を入れ替え">⇄</button><div><label class="l" for="to" id="lTo">到着</label><input type="text" id="to" maxlength="30" placeholder="例：新宿"></div></div><div class="sg" id="sPlace"></div><p class="err" id="eLeg"></p><div class="ch g" id="dirs" role="radiogroup" aria-label="片道・往復"></div></div>
+<div class="step" id="s4"><a id="fare" target="_blank" rel="noopener noreferrer" href="https://transit.yahoo.co.jp/"><span id="fareT"></span><small>Yahoo!路線情報を開く ↗</small></a><label class="l" for="amount" id="lAmount">金額</label><div class="yen"><input type="text" id="amount" inputmode="numeric" maxlength="9" placeholder="0"><b>円</b></div><p id="calc"></p><div class="sg" id="sAmount"></div><p class="err" id="eAmount"></p>
+<div class="g"><span class="l">領収書</span><div class="ch" id="recs" role="radiogroup" aria-label="領収書"></div><p class="err" id="eRec"></p></div></div>
+<div class="step" id="s5"><label class="l" for="visit">訪問先</label><input type="text" id="visit" maxlength="40" placeholder="例：○○支店"><div class="sg" id="sVisit"></div>
+<div class="g"><label class="l" for="payee" id="lPayee">支払先</label><input type="text" id="payee" maxlength="40"><div class="sg" id="sPayee"></div></div>
+<div class="g"><label class="l" for="memo">用件・メモ（摘要）</label><input type="text" id="memo" maxlength="60" placeholder="例：打ち合わせ"><div class="sg" id="sMemo"></div></div></div>
+<label class="tick" id="favL"><input type="checkbox" id="fav"><span>この移動を次回から選べるようにする</span></label>
+<div class="bar"><div class="stub"><div id="live"></div><button class="btn go" id="save">保存する</button></div></div></form></main></section>
+
+<section id="vStamps" hidden><header><div class="w"><h1>駅スタンプ帳</h1><p class="tot" id="sc">0<small>か所</small></p></div></header>
+<main class="w"><div id="stDetail" hidden></div><div id="stBook"><div class="seg" id="stSeg"><button data-g="pref" aria-pressed="true">場所</button><button data-g="kind" aria-pressed="false">交通手段</button></div><p id="noSt" style="margin-top:20px">まだスタンプはありません。到着地のある移動か宿泊費を保存すると、その場所のスタンプが押されます。</p><div id="stGrid"></div>
+<h2>特別スタンプ</h2><div class="card sc"><div class="sp" id="spGrid"></div></div>
+<label class="tick" style="margin-top:32px"><input type="checkbox" id="fxOn" checked><span>保存したときの演出を表示する</span></label></div></main></section>
+
+<section id="vSubmit" hidden><header><div class="w"><div class="mon"><button data-m="-1" aria-label="前の月">‹</button><h1 class="mname"></h1><button data-m="1" aria-label="次の月">›</button></div><p class="tot" id="total2"></p><p id="subState"></p></div></header>
+<main class="w"><div class="f"><label class="l" for="dept">所属</label><input type="text" id="dept" maxlength="40"></div><div class="f"><label class="l" for="name">氏名</label><input type="text" id="name" maxlength="40"></div>
+<h2>提出前の確認</h2><ul class="ck" id="checks"></ul>
+<h2>Excelの様式</h2><p class="sub" id="tplNote"></p><label class="btn pickf"><span id="tplBtn">様式を読み込む</span><input type="file" id="tplIn" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label>
+<h2>Excel精算書</h2><p class="sub" id="fileNote"></p><div id="files"></div>
+<div id="trip"></div>
+<h2>メールの文例</h2><p class="sub">件名</p><pre id="mSub"></pre><button class="btn" data-copy="mSub">件名をコピー</button><p class="sub" style="margin-top:14px">本文</p><pre id="mBody"></pre><button class="btn" data-copy="mBody">本文をコピー</button> <a class="btn" id="mailto" href="mailto:">この文面でメールを作る</a>
+<h2>データの控え</h2><p class="sub" id="bkNote"></p><button class="btn" id="bkOut" style="margin-top:8px">控えを書き出す</button> <label class="btn pickf"><span>控えを読み込む</span><input type="file" id="bkIn" accept=".json,application/json"></label><div id="bkAsk"></div></main></section>
+
+<nav id="nav"><div class="w"><button data-v="list"><span data-i="list"></span>一覧</button><button id="nNew"><span data-i="plus" style="display:flex"></span>入力</button><button data-v="stamps"><span data-i="book"></span>スタンプ帳</button><button data-v="submit"><span data-i="send"></span>提出</button></div></nav>
+<div id="fx" hidden aria-hidden="true"></div><div id="toast" role="status" hidden></div>
+
+<script src="js/xlsx.js"></script>
+<script src="js/store.js"></script>
+<script src="js/app.js"></script>
+</body></html>
