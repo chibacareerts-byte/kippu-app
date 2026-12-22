@@ -249,13 +249,13 @@ const write=(p,v)=>{pend[p]={v:v&&JSON.parse(JSON.stringify(v))};keepPend();deri
 addEventListener('online',()=>{tries=0;flush()});document.addEventListener('visibilitychange',()=>{if(!document.hidden)flush()});
 
 const slow=p=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r({code:'timeout'}),20000))]);
-const fail=e=>toast(e?.code==='timeout'?'保存を確認できません。通信状態を確かめてください':e?.code==='quota_exceeded'?'保存容量がいっぱいです':'保存できませんでした。もう一度お試しください');
+const fail=e=>toast(e?.code==='timeout'?'送信に時間がかかっています。この端末には保存済みです':e?.code==='quota_exceeded'?'保存容量がいっぱいです':'保存できませんでした。もう一度お試しください');
 $('del').onclick=async()=>{const e=entries.find(x=>x.id===editing);if(!e||busy)return;write(`lists/entries/${e.id}`,null);clearDraft();show('list');const {id,...body}=e;toast('削除しました','元に戻す',()=>{write(`lists/entries/${id}`,body);render()})};
 $('form').onsubmit=async ev=>{
   ev.preventDefault();if(busy)return;const e=read(),raw=num($('amount').value);
   $('eDate').textContent=e.date?'':'日付を選んでください';$('eAmount').textContent=Number.isInteger(raw)&&raw>0?'':'金額を1円以上の数字で入力してください';$('eLeg').textContent=TRANSIT.includes(e.kind)&&!(e.from&&e.to)?'出発と到着を入力してください':'';
   const bad=[['eDate','date'],['eLeg',e.from?'to':'from'],['eAmount','amount']].find(([k])=>$(k).textContent);if(bad){$(bad[1]).focus();$(bad[1]).scrollIntoView({block:'center'});return}
-  if(!db){toast('保存先につながっていません');return}
+  if(!db){toast('読み込み中です。少し待ってからもう一度押してください');return}
   const old=editing&&entries.find(x=>x.id===editing),id=editing||Date.now().toString(36)+Math.random().toString(36).slice(2,6);
   const got0=new Set(SP.filter(x=>x[4](entries)>=x[3]).map(x=>x[0]));
   Object.assign(e,{back,at:old?.at||Date.now(),on:old?.on||day()});
@@ -320,7 +320,7 @@ addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(v===view||b
 /* ---------- 起動 ---------- */
 const status=t=>{$('status').hidden=!t;$('stxt').textContent=t||''};
 async function connect(){
-  try{await Store.open();const t=await Store.getFile('template');if(t){tpl=t.files;tplName=t.name}}catch{status('この端末に保存できません。プライベートブラウズを終了して開き直してください。');return}
+  try{await Store.open();db=Store;const t=await Store.getFile('template');if(t){tpl=t.files;tplName=t.name}}catch{status('この端末に保存できません。プライベートブラウズを終了して開き直してください。');return}
   const got=new Set(),rows=s=>s.docs.map(x=>({...x.data(),id:x.id}));
   let rq=0;const on=(k,ref,fn)=>ref.onSnapshot(s=>{fn(s);got.add(k);if(got.size<5)return;if(!ready){ready=true;db=Store;status('');flush()}if(rq)return;rq=requestAnimationFrame(()=>{rq=0;derive();if(view==='new'){renderQuick();if(!document.activeElement?.matches('input'))sync()}else render()})});
   const L=k=>Store.collection(`${base}/lists/${k}`);
