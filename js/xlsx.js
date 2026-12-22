@@ -44,7 +44,7 @@ window.buildXlsx=(tpl,{dept,name,rows})=>{
     put('F'+r,{片道:'⇒',往復:'⇔'}[e.dir]||'/');put('J'+r,sum)});
   put('K5',total);
   const enc=new TextEncoder();
-  return zip(tpl.map(f=>[f.name,f.b64?Uint8Array.from(atob(f.b64),c=>c.charCodeAt(0)):enc.encode(f.name===SN?sh:f.name==='xl/workbook.xml'?f.text.replace(/<calcPr\b(?![^>]*fullCalcOnLoad)/,'<calcPr fullCalcOnLoad="1"'):f.text)]).filter(([n])=>n!=='xl/calcChain.xml'));
+  return zip(tpl.map(f=>[f.name,f.b64?Uint8Array.from(atob(f.b64),c=>c.charCodeAt(0)):enc.encode(f.name===SN?sh.replace(/ spans="[^"]*"/g,''):f.name==='xl/workbook.xml'?f.text.replace(/<calcPr\b(?![^>]*fullCalcOnLoad)/,'<calcPr fullCalcOnLoad="1"'):f.name==='xl/_rels/workbook.xml.rels'?f.text.replace(/<Relationship\b[^>]*calcChain[^>]*\/>/g,''):f.name==='[Content_Types].xml'?f.text.replace(/<Override\b[^>]*calcChain[^>]*\/>/g,''):f.text)]).filter(([n])=>n!=='xl/calcChain.xml'));
 };
 
 }
