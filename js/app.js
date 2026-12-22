@@ -292,7 +292,7 @@ $('files').onclick=async e=>{
     const data=buildXlsx(tpl,{dept:$('dept').value.trim(),name:$('name').value.trim(),rows:l.slice(i*MAX,(i+1)*MAX)});
     const who=$('name').value.replace(/[\s\\/:*?"<>|]/g,''),name=`出張旅費精算書_${who?who+'_':''}${mName(m)}${n>1?'_'+(i+1):''}.xlsx`;
     if(share)await navigator.share({files:[new File([data],name,{type:XM})],title:$('mSub').textContent,text:$('mBody').textContent});else saveFile(name,data);
-    saved.add(s+i);const old=!profile.backupAt||profile.backupAt.slice(0,7)<day().slice(0,7);toast(share?'共有しました':'Excelを保存しました',old?'控えも書き出す':'',()=>$('bkOut').click());
+    saved.add(s+i);const old=!profile.backupAt||profile.backupAt.slice(0,7)<day().slice(0,7);toast(share?'共有しました':'Excelを保存しました（スマホの「ダウンロード」フォルダ）',old?'控えも書き出す':'',()=>$('bkOut').click());
     if(l.every((_,k)=>saved.has(s+Math.floor(k/MAX))))write(`lists/months/${m}`,{sig:s,at:Date.now()});
   }catch(x){toast(x?.name==='AbortError'?'共有を中止しました':`Excelを保存できませんでした（${x?.name||''} ${x?.message||''}）`)}
   busy=false;
