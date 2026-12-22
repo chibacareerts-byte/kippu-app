@@ -43,8 +43,6 @@ const ticket=(e,cls='',tag='div',attr='')=>{
   return `<${tag} class="t ${cls}" ${attr}><span class="a"><span>${esc(e.kind)}${e.dir?'・'+esc(e.dir):''}</span><span>${e.date?+e.date.slice(5,7)+'.'+(+e.date.slice(8)):''}</span></span><span class="b">${leg}</span><span class="c"><span>${esc([e.from||e.to?e.payee:'',e.visit,e.memo].filter(Boolean).join(' / '))}${e.receipt==='あり'?' 領収書あり':NEED.includes(e.kind)?' <i>領収書なし</i>':''}</span><b>${yen(sum(e))}円</b></span></${tag}>`;
 };
 // 行き先が1行に収まるまで文字を小さくする（12pxまで。それでも長ければ…で省略）
-const fit=()=>{for(const b of document.querySelectorAll('#rows .m b')){let z=17;b.style.fontSize='';const w=()=>[...b.children].reduce((t,x)=>t+x.scrollWidth,0)+parseFloat(getComputedStyle(b).columnGap||0)*(b.children.length-1);while(w()>b.clientWidth+1&&z>12)b.style.fontSize=--z+'px'}};
-addEventListener('resize',()=>{clearTimeout(fit.t);fit.t=setTimeout(fit,150)});
 const row=e=>{
   const n=[e.visit,e.memo].filter(Boolean).join('　'),ng=NEED.includes(e.kind)&&e.receipt!=='あり',a=e.dir==='往復'?'⇔':'→';
   return `<button class="r card" data-id="${esc(e.id)}"><span class="o">${icon(e)}</span><span class="m"><b>${e.from||e.to?`<span>${esc(e.from)}</span><span class="ar">${a}</span><span>${esc(e.to)}</span>`:esc(e.payee||e.kind)}</b><small>${esc(e.kind)}${e.dir?`<i>|</i>${esc(e.dir)}`:''}</small><span class="tag ${n?'':'no'}">${ic(n?'bag':'pen')}<span>${esc(n||'メモなし')}</span></span>${ng?'<span class="tag ng">領収書なし</span>':''}</span><span class="y">¥${yen(sum(e))}</span><span class="go2" aria-hidden="true">›</span></button>`;
@@ -146,7 +144,7 @@ function render(){
     const s=streak();$('cnt').textContent=`${l.length}件の記録`;$('stk').hidden=s<2;$('stk').textContent=`当日入力が${s}日続いています`;
     const p=shift(day().slice(0,7),-1),pl=month(p);$('prev').hidden=!(pl.length&&!months[p]&&ym!==p);$('prevT').textContent=`${mName(p)}分（${pl.length}件）がまだ出力されていません`;
     let d='';const pd=promptDays(),h=($('sort').value==='old'?l:[...l].reverse()).map(e=>{const f=e.date!==d;d=e.date;return (f?`<p class="day">${dName(d)}${pd[d]?'<span>当日入力</span>':''}</p>`:'')+row(e)}).join('');
-    $('rows').innerHTML=h?h:ready?`<h2>${mName(ym)}の明細はまだありません</h2><p class="sub" style="margin-bottom:12px">下の「＋ 入力」から始めてください。</p>`:'';fit();
+    $('rows').innerHTML=h?h:ready?`<h2>${mName(ym)}の明細はまだありません</h2><p class="sub" style="margin-bottom:12px">下の「＋ 入力」から始めてください。</p>`:'';
   }
   if(view==='stamps')renderStamps();
   if(view==='submit')renderSubmit(l,tot);
