@@ -48,7 +48,7 @@ window.buildXlsx=(tpl,{dept,name,rows})=>{
   };
   put('B4',dept);put('B5',name);let total=0;
   rows.forEach((e,i)=>{const r=8+i,sum=e.amount*(e.dir==='往復'?2:1);total+=sum;
-    put('A'+r,Date.parse(e.date+'T00:00:00Z')/864e5+25569);setDateStyle('A'+r);put('B'+r,e.kind);put('C'+r,e.receipt);put('D'+r,e.payee);put('E'+r,e.from);put('G'+r,e.to);put('H'+r,e.amount);
+    if(e.date!==rows[i-1]?.date){put('A'+r,Date.parse(e.date+'T00:00:00Z')/864e5+25569);setDateStyle('A'+r)}put('B'+r,e.kind);put('C'+r,e.receipt);put('D'+r,e.payee);put('E'+r,e.from);put('G'+r,e.to);put('H'+r,e.amount);
     put('I'+r,{片道:'片 道',往復:'往 復'}[e.dir]||'');put('K'+r,e.visit);put('L'+r,e.memo);
     put('F'+r,{片道:'⇒',往復:'⇔'}[e.dir]||'/');put('J'+r,sum)});
   put('K5',total);
