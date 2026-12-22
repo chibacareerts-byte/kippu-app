@@ -297,7 +297,7 @@ $('files').onclick=async e=>{
   }catch(x){toast(x?.name==='AbortError'?'共有を中止しました':`Excelを保存できませんでした（${x?.name||''} ${x?.message||''}）`)}
   busy=false;
 };
-$('tplIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f||!db)return;try{const t=await readTemplate(f);await Store.setFile('template',{name:f.name,files:t});tpl=t;tplName=f.name;toast('様式を読み込みました')}catch(x){toast(x?.user?x.message:'様式を読み込めませんでした')}render()};
+$('tplIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f||!db)return;try{const t=await readTemplate(f);await Store.setFile('template',{name:f.name,files:t});tpl=t;tplName=f.name;toast('様式を読み込みました')}catch(x){toast(x?.user?x.message:`様式を読み込めませんでした（${x?.name||''} ${x?.message||''}）`)}render()};
 const backup=()=>JSON.stringify({app:'kippu',version:1,at:new Date().toISOString(),profile,entries,routes,months:Object.values(months),places:Object.values(places_)});
 $('bkOut').onclick=()=>{if(!ready)return;saveFile(`きっぷ帳の控え_${day()}.json`,backup());saveProfile({backupAt:day()});render();toast(`控えを書き出しました（明細${entries.length}件）`)};
 // 控えの読み込み：中身を確かめ、件数を見せてから取り込む

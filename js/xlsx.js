@@ -14,27 +14,45 @@ function zip(files){
   return new Blob([...out,...dir,new Uint8Array(e.buffer)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
 }
 const x=s=>String(s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+// 様式のどのような保存のされ方にも合わせて、値だけを書き込む
+const firstSheet=tpl=>{const g=n=>tpl.find(f=>f.name===n)?.text||'';const id=(g('xl/workbook.xml').match(/<sheet\b[^>]*\br:id="([^"]+)"/)||[])[1];
+  const t=id&&(g('xl/_rels/workbook.xml.rels').match(new RegExp(`<Relationship\\b[^>]*Id="${id}"[^>]*>`))||[''])[0].match(/Target="([^"]+)"/);
+  const n=t?(t[1].startsWith('/')?t[1].slice(1):'xl/'+t[1].replace(/^\.\//,'')):'xl/worksheets/sheet1.xml';return tpl.some(f=>f.name===n)?n:'xl/worksheets/sheet1.xml'};
+window.firstSheet=firstSheet;
 window.buildXlsx=(tpl,{dept,name,rows})=>{
-  const get=n=>tpl.find(f=>f.name===n).text;let sh=get('xl/worksheets/sheet1.xml'),ss=get('xl/sharedStrings.xml');
-  let n=(ss.match(/<si>/g)||[]).length,added='';
-  const put=(ref,v)=>{if(v===''||v==null)return;const str=typeof v==='string';if(str){added+=`<si><t xml:space="preserve">${x(v)}</t></si>`}
-    let hit=false;sh=sh.replace(new RegExp(`<c r="${ref}" s="(\\d+)"/>`),(_,s)=>{hit=true;return `<c r="${ref}" s="${s}"${str?' t="s"':''}><v>${str?n++:v}</v></c>`});if(!hit)throw Error('様式のセル '+ref+' が見つかりません')};
-  const cache=(ref,v)=>{sh=sh.replace(new RegExp(`(<c r="${ref}"[^>]*>.*?<v>)[^<]*`),(_,a)=>a+v)};
+  const SN=firstSheet(tpl);let sh=tpl.find(f=>f.name===SN).text;
+  const cn=ref=>[...ref.replace(/\d+/g,'')].reduce((a,c)=>a*26+c.charCodeAt(0)-64,0);
+  const cellRe=ref=>new RegExp(`<c\\b(?=[^>]*\\br="${ref}")[^>]*?(?:/>|>[\\s\\S]*?</c>)`);
+  const rowRe=n=>new RegExp(`<row\\b(?=[^>]*\\br="${n}")[^>]*?(?:/>|>[\\s\\S]*?</row>)`);
+  const body=v=>typeof v==='string'?` t="inlineStr"><is><t xml:space="preserve">${x(v)}</t></is></c>`:`><v>${v}</v></c>`;
+  const put=(ref,v)=>{
+    if(v===''||v==null)return;const m=sh.match(cellRe(ref));
+    if(m){const st=(m[0].match(/\bs="\d+"/)||[''])[0];
+      if(/<f[\s>]/.test(m[0])){const c=m[0].replace(/<v>[^<]*<\/v>/,'').replace(/\st="[^"]*"/,'').replace(/(<\/f>|<f\b[^>]*\/>)/,`$1<v>${x(v)}</v>`);sh=sh.replace(m[0],()=>typeof v==='string'?c.replace(/^<c\b/,'<c t="str"'):c);return}
+      sh=sh.replace(m[0],()=>`<c r="${ref}"${st?' '+st:''}`+body(v));return}
+    const n=+ref.match(/\d+/)[0],cell=`<c r="${ref}"`+body(v),rm=sh.match(rowRe(n));
+    if(rm){if(rm[0].endsWith('/>')){sh=sh.replace(rm[0],()=>rm[0].slice(0,-2)+'>'+cell+'</row>');return}
+      const cells=[...rm[0].matchAll(/<c\b[^>]*\br="([A-Z]+)\d+"/g)],after=cells.find(c=>cn(c[1])>cn(ref));
+      const nr=after?rm[0].slice(0,after.index)+cell+rm[0].slice(after.index):rm[0].replace(/<\/row>$/,cell+'</row>');sh=sh.replace(rm[0],()=>nr);return}
+    const rows_=[...sh.matchAll(/<row\b[^>]*\br="(\d+)"/g)],nx=rows_.find(r=>+r[1]>n),nrow=`<row r="${n}">${cell}</row>`;
+    if(nx)sh=sh.slice(0,nx.index)+nrow+sh.slice(nx.index);else sh=sh.includes('<sheetData/>')?sh.replace('<sheetData/>',`<sheetData>${nrow}</sheetData>`):sh.replace('</sheetData>',nrow+'</sheetData>');
+  };
   put('B4',dept);put('B5',name);let total=0;
   rows.forEach((e,i)=>{const r=8+i,sum=e.amount*(e.dir==='往復'?2:1);total+=sum;
     put('A'+r,Date.parse(e.date+'T00:00:00Z')/864e5+25569);put('B'+r,e.kind);put('C'+r,e.receipt);put('D'+r,e.payee);put('E'+r,e.from);put('G'+r,e.to);put('H'+r,e.amount);
     put('I'+r,{片道:'片 道',往復:'往 復'}[e.dir]||'');put('K'+r,e.visit);put('L'+r,e.memo);
-    cache('F'+r,{片道:'⇒',往復:'⇔'}[e.dir]||'/');cache('J'+r,sum)});
-  cache('K5',total);
-  ss=ss.replace('</sst>',()=>added+'</sst>').replace(/ count="\d+"/,'').replace(/ uniqueCount="\d+"/,'');
+    put('F'+r,{片道:'⇒',往復:'⇔'}[e.dir]||'/');put('J'+r,sum)});
+  put('K5',total);
   const enc=new TextEncoder();
-  return zip(tpl.map(f=>[f.name,f.b64?Uint8Array.from(atob(f.b64),c=>c.charCodeAt(0)):enc.encode(f.name==='xl/worksheets/sheet1.xml'?sh:f.name==='xl/sharedStrings.xml'?ss:f.name==='xl/workbook.xml'?f.text.replace('<calcPr ','<calcPr fullCalcOnLoad="1" '):f.text)]));
+  return zip(tpl.map(f=>[f.name,f.b64?Uint8Array.from(atob(f.b64),c=>c.charCodeAt(0)):enc.encode(f.name===SN?sh:f.name==='xl/workbook.xml'?f.text.replace(/<calcPr\b(?![^>]*fullCalcOnLoad)/,'<calcPr fullCalcOnLoad="1"'):f.text)]).filter(([n])=>n!=='xl/calcChain.xml'));
 };
+
 }
 
 // 端末で選んだ .xlsx を展開し、様式として使えるか確かめる
 window.readTemplate=async file=>{
   const buf=await file.arrayBuffer(),v=new DataView(buf),u8=new Uint8Array(buf),bad=m=>Object.assign(Error(m),{user:true});
+  if(buf.byteLength>8&&v.getUint32(0)===0xD0CF11E0)throw bad('古い形式（.xls）のファイルです。Excelで「.xlsx」として保存し直してから選んでください');
   let e=buf.byteLength-22;while(e>=0&&v.getUint32(e,true)!==0x06054b50)e--;if(e<0)throw bad('Excelファイル（.xlsx）ではないようです');
   let p=v.getUint32(e+16,true);const n=v.getUint16(e+10,true),out=[];
   for(let i=0;i<n;i++){
@@ -44,9 +62,9 @@ window.readTemplate=async file=>{
     let d=u8.slice(st,st+size);if(how===8)d=new Uint8Array(await new Response(new Blob([d]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());else if(how)throw bad('対応していない圧縮形式です');
     if(/\.(xml|rels)$/.test(name))out.push({name,text:new TextDecoder().decode(d)});else{let t='';for(const c of d)t+=String.fromCharCode(c);out.push({name,b64:btoa(t)})}
   }
-  const sh=out.find(f=>f.name==='xl/worksheets/sheet1.xml')?.text,has=q=>new RegExp(`<c r="${q}" s="\\d+"/>`).test(sh);
-  if(!sh||!out.some(f=>f.name==='xl/sharedStrings.xml'))throw bad('出張旅費精算書の様式ではないようです');
-  if(!/<c r="K5"[^>]*><f>SUM\(J8:J43\)<\/f>/.test(sh))throw bad('出張旅費精算書の様式と、欄の位置が違います');
-  if(!['B4','B5',...Array.from({length:36},(_,i)=>i+8).flatMap(k=>'ABCDEGHIKL'.split('').map(c=>c+k))].every(has))throw bad('記入済みのファイルのようです。空の様式を選んでください');
+  const sh=out.find(f=>f.name===firstSheet(out))?.text;
+  if(!sh||!/<sheetData/.test(sh))throw bad('シートが見つかりません。Excelの精算書を選んでください');
+  const val=ref=>{const k=sh.indexOf(' r="'+ref+'"');if(k<0)return false;const a=sh.lastIndexOf('<c',k),e1=sh.indexOf('>',k);if(sh[e1-1]==='/')return false;const c=sh.slice(a,sh.indexOf('</c>',e1));return c.indexOf('<f')<0&&(c.indexOf('<v>')>=0||c.indexOf('<is>')>=0)};
+  if(Array.from({length:36},(_,i)=>i+8).some(k=>['A','E','G','H'].some(c=>val(c+k))))throw bad('明細が書き込まれた様式のようです。空の様式を選んでください');
   return out;
 };
