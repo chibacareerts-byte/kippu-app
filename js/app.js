@@ -42,9 +42,12 @@ const ticket=(e,cls='',tag='div',attr='')=>{
   const leg=e.from||e.to?`${esc(e.from||'　　')} ${arrow(e.dir)} ${esc(e.to||'　　')}`:esc(e.payee||e.kind);
   return `<${tag} class="t ${cls}" ${attr}><span class="a"><span>${esc(e.kind)}${e.dir?'・'+esc(e.dir):''}</span><span>${e.date?+e.date.slice(5,7)+'.'+(+e.date.slice(8)):''}</span></span><span class="b">${leg}</span><span class="c"><span>${esc([e.from||e.to?e.payee:'',e.visit,e.memo].filter(Boolean).join(' / '))}${e.receipt==='あり'?' 領収書あり':NEED.includes(e.kind)?' <i>領収書なし</i>':''}</span><b>${yen(sum(e))}円</b></span></${tag}>`;
 };
+// 行き先が1行に収まるまで文字を小さくする（12pxまで。それでも長ければ…で省略）
+const fit=()=>{for(const b of document.querySelectorAll('#rows .m b')){let z=17;b.style.fontSize='';const w=()=>[...b.children].reduce((t,x)=>t+x.scrollWidth,0)+parseFloat(getComputedStyle(b).columnGap||0)*(b.children.length-1);while(w()>b.clientWidth+1&&z>12)b.style.fontSize=--z+'px'}};
+addEventListener('resize',()=>{clearTimeout(fit.t);fit.t=setTimeout(fit,150)});
 const row=e=>{
   const n=[e.visit,e.memo].filter(Boolean).join('　'),ng=NEED.includes(e.kind)&&e.receipt!=='あり',a=e.dir==='往復'?'⇔':'→';
-  return `<button class="r card" data-id="${esc(e.id)}"><span class="o">${icon(e)}</span><span class="m"><b>${e.from||e.to?`${esc(e.from)} <span>${a} ${esc(e.to)}</span>`:esc(e.payee||e.kind)}</b><small>${esc(e.kind)}${e.dir?`<i>|</i>${esc(e.dir)}`:''}</small><span class="tag ${n?'':'no'}">${ic(n?'bag':'pen')}${esc(n||'メモなし')}</span>${ng?'<span class="tag ng">領収書なし</span>':''}</span><span class="y">¥${yen(sum(e))}</span><span class="go2" aria-hidden="true">›</span></button>`;
+  return `<button class="r card" data-id="${esc(e.id)}"><span class="o">${icon(e)}</span><span class="m"><b>${e.from||e.to?`<span>${esc(e.from)}</span><span class="ar">${a}</span><span>${esc(e.to)}</span>`:esc(e.payee||e.kind)}</b><small>${esc(e.kind)}${e.dir?`<i>|</i>${esc(e.dir)}`:''}</small><span class="tag ${n?'':'no'}">${ic(n?'bag':'pen')}<span>${esc(n||'メモなし')}</span></span>${ng?'<span class="tag ng">領収書なし</span>':''}</span><span class="y">¥${yen(sum(e))}</span><span class="go2" aria-hidden="true">›</span></button>`;
 };
 /* ---------- スタンプ：絵柄40 × 枠12 × 色8 ---------- */
 const petals=(n,R,q)=>{let d='';for(let i=0;i<=120;i++){const a=i*Math.PI/60,v=R*(1-q+q*Math.abs(Math.cos(n*a/2)));d+=(i?'L':'M')+(20+v*Math.sin(a)).toFixed(1)+' '+(18-v*Math.cos(a)).toFixed(1)}return d+'z'};
@@ -115,7 +118,7 @@ function renderDetail(p){
 <div class="card sc" style="padding:14px 16px"><h2>最近の記録</h2>${p.list.slice(-5).reverse().map(e=>`<button class="mv" data-id="${esc(e.id)}"><span>${+e.date.slice(5,7)}/${+e.date.slice(8)}　${e.from||e.to?`${esc(e.from)} ${e.dir==='往復'?'⇔':'→'} ${esc(e.to)}`:esc(e.payee)}</span><b>¥${yen(sum(e))}</b></button>`).join('')}</div>
 <div class="card sc" style="padding:14px 16px"><h2>絵柄を変える</h2><div class="ps"><button data-mot="" aria-pressed="${p.mot===p.auto}"><svg viewBox="-3 -3 46 42" fill="none" stroke="currentColor" stroke-width="2.4"><path d="${MOT[p.auto]}" stroke-linecap="round" stroke-linejoin="round"/></svg>おまかせ</button>${MK.filter(x=>x!==p.auto).map(x=>`<button data-mot="${x}" aria-pressed="${x===p.mot}"><svg viewBox="-3 -3 46 42" fill="none" stroke="currentColor" stroke-width="2.4"><path d="${MOT[x]}" stroke-linecap="round" stroke-linejoin="round"/></svg>${x}</button>`).join('')}</div></div>`;
 }
-const savePlace=async o=>{if(!ready){toast('読み込みが終わってからお試しください');return}const id=pid(sel),old=places_[id]||{},{id:_,...b}=old;try{await slow(db.doc(`${base}/lists/places/${id}`).set({...b,name:sel,...o}));toast('変更しました')}catch(x){fail(x)}render()};
+const savePlace=async o=>{if(!ready){toast('読み込みが終わってからお試しください');return}const id=pid(sel),old=places_[id]||{},{id:_,...b}=old;write(`lists/places/${id}`,{...b,name:sel,...o});toast('変更しました');render()};
 $('stDetail').onchange=e=>{if(e.target.id==='dPref'){const v=e.target.value;e.target.blur();savePlace({pref:v})}};
 $('stDetail').onclick=e=>{
   if(e.target.closest('#dBack')){sel='';render();scrollTo(0,0);return}
@@ -143,7 +146,7 @@ function render(){
     const s=streak();$('cnt').textContent=`${l.length}件の記録`;$('stk').hidden=s<2;$('stk').textContent=`当日入力が${s}日続いています`;
     const p=shift(day().slice(0,7),-1),pl=month(p);$('prev').hidden=!(pl.length&&!months[p]&&ym!==p);$('prevT').textContent=`${mName(p)}分（${pl.length}件）がまだ出力されていません`;
     let d='';const pd=promptDays(),h=($('sort').value==='old'?l:[...l].reverse()).map(e=>{const f=e.date!==d;d=e.date;return (f?`<p class="day">${dName(d)}${pd[d]?'<span>当日入力</span>':''}</p>`:'')+row(e)}).join('');
-    $('rows').innerHTML=h?h:ready?`<h2>${mName(ym)}の明細はまだありません</h2><p class="sub" style="margin-bottom:12px">下の「＋ 入力」から始めてください。</p>`:'';
+    $('rows').innerHTML=h?h:ready?`<h2>${mName(ym)}の明細はまだありません</h2><p class="sub" style="margin-bottom:12px">下の「＋ 入力」から始めてください。</p>`:'';fit();
   }
   if(view==='stamps')renderStamps();
   if(view==='submit')renderSubmit(l,tot);
@@ -228,10 +231,26 @@ const again=e=>{const {id,at,on,date,...r}=e;return r},ret=e=>({...again(e),date
 $('dup').onclick=()=>openForm(again(entries.find(e=>e.id===editing)||read()));
 $('ret').onclick=()=>openForm(ret(entries.find(e=>e.id===editing)||read()));
 
-const E=id=>db.doc(`${base}/lists/entries/${id}`);
+// 送信待ちの変更。画面には先に反映し、届くまで自動で送り直す
+let pend={},tries=0,flushing=false,rawE=[],rawR=[],rawS=[],rawM=[],rawP={};try{pend=JSON.parse(localStorage.getItem('kippu-pend'))||{}}catch{}
+const keepPend=()=>{try{localStorage.setItem('kippu-pend',JSON.stringify(pend))}catch{}};
+const ov=(list,c)=>{const m=new Map(list.map(x=>[x.id,x]));for(const [p,x] of Object.entries(pend)){const q=p.split('/');if(q[0]==='lists'&&q[1]===c)x.v?m.set(q[2],{...x.v,id:q[2]}):m.delete(q[2])}return [...m.values()]};
+function derive(){entries=ov(rawE,'entries');routes=ov(rawR,'routes');places_=Object.fromEntries(ov(rawS,'places').map(x=>[x.id,x]));months=Object.fromEntries(ov(rawM,'months').map(x=>[x.id,x]));profile={...rawP,...(pend.profile?.v||{})}}
+const pendNote=()=>{const n=Object.keys(pend).length;if(n&&tries)status(`未送信の変更が${n}件あります。通信が戻ると自動で送ります。`);else if(ready)status('')};
+async function flush(){
+  if(flushing||!db)return;flushing=true;
+  for(const [p,x] of Object.entries(pend)){
+    try{const ref=db.doc(`${base}/${p}`);await slow(x.v?ref.set(x.v):ref.delete());if(pend[p]===x){delete pend[p];keepPend()}tries=0}
+    catch(e){flushing=false;tries++;pendNote();if(e?.code==='quota_exceeded')toast('保存容量がいっぱいです');setTimeout(flush,Math.min(60000,3000*2**tries));return}
+  }
+  flushing=false;pendNote();
+}
+const write=(p,v)=>{pend[p]={v:v&&JSON.parse(JSON.stringify(v))};keepPend();derive();flush()};
+addEventListener('online',()=>{tries=0;flush()});document.addEventListener('visibilitychange',()=>{if(!document.hidden)flush()});
+
 const slow=p=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r({code:'timeout'}),20000))]);
 const fail=e=>toast(e?.code==='timeout'?'保存を確認できません。通信状態を確かめてください':e?.code==='quota_exceeded'?'保存容量がいっぱいです':'保存できませんでした。もう一度お試しください');
-$('del').onclick=async()=>{const e=entries.find(x=>x.id===editing);if(!e||busy)return;busy=true;try{await slow(E(e.id).delete());clearDraft();show('list');const {id,...body}=e;toast('削除しました','元に戻す',()=>slow(E(id).set(body)).catch(fail))}catch(x){fail(x)}busy=false};
+$('del').onclick=async()=>{const e=entries.find(x=>x.id===editing);if(!e||busy)return;write(`lists/entries/${e.id}`,null);clearDraft();show('list');const {id,...body}=e;toast('削除しました','元に戻す',()=>{write(`lists/entries/${id}`,body);render()})};
 $('form').onsubmit=async ev=>{
   ev.preventDefault();if(busy)return;const e=read(),raw=num($('amount').value);
   $('eDate').textContent=e.date?'':'日付を選んでください';$('eAmount').textContent=Number.isInteger(raw)&&raw>0?'':'金額を1円以上の数字で入力してください';$('eLeg').textContent=TRANSIT.includes(e.kind)&&!(e.from&&e.to)?'出発と到着を入力してください':'';
@@ -241,21 +260,19 @@ $('form').onsubmit=async ev=>{
   const got0=new Set(SP.filter(x=>x[4](entries)>=x[3]).map(x=>x[0]));
   Object.assign(e,{back,at:old?.at||Date.now(),on:old?.on||day()});
   const fav=$('fav').checked&&e.from&&e.to,rid='r'+hash(rkey(e)).toString(36),hadFav=routes.some(r=>r.id===rid);
-  busy=true;$('save').disabled=true;$('save').textContent='保存中…';
-  try{
-    await slow(E(id).set(e));
-    if(fav||hadFav){const R=db.doc(`${base}/lists/routes/${rid}`),{date,at,on,...r}=e;(fav?R.set(r):R.delete()).catch(fail)}
+  {
+    write(`lists/entries/${id}`,e);
+    if(fav||hadFav){const {date,at,on,...r}=e;write(`lists/routes/${rid}`,fav?r:null)}
     const was=editing;clearDraft();ym=e.date.slice(0,7);
-    const now=[...entries.filter(x=>x.id!==id),{...e,id}],pl=!was&&places(now).get(spot(e)),up=pl&&(pl.n===1||LV.includes(pl.n))?pl:null,sp=SP.find(x=>!got0.has(x[0])&&x[4](now)>=x[3]);
-    if(!was)await celebrate(e,up);show('list');
+    const now=entries,pl=!was&&places(now).get(spot(e)),up=pl&&(pl.n===1||LV.includes(pl.n))?pl:null,sp=SP.find(x=>!got0.has(x[0])&&x[4](now)>=x[3]);
+    show('list');if(!was)celebrate(e,up);
     toast(sp?`特別スタンプ「${sp[0]}」を獲得しました`:was?'修正しました':up?(up.n===1?`${up.name}のスタンプを押しました`:`${up.name}のスタンプが豪華になりました`):'保存しました',!was&&!back&&e.from&&e.to&&e.dir==='片道'?'帰りを追加':'',()=>openForm(ret(e)));
-  }catch(x){fail(x)}
-  busy=false;$('save').disabled=false;$('save').textContent='保存する';
+  }
 };
 function celebrate(e,up){
   if(profile.fx===false||matchMedia('(prefers-reduced-motion:reduce)').matches)return;
   const f=$('fx');f.innerHTML=`<div>${ticket(e,'big')}<svg class="p" viewBox="0 0 70 90" fill="#f5eedd" stroke="#33291f" stroke-width="2.5" stroke-linejoin="round"><path d="M20 4h12v40H20zM40 4h12v40H40z"/><path d="M12 40h48v18H12z" fill="#a9c7b2"/><path d="M28 58h16v24H28z"/></svg>${up?`<div class="s">${stamp(up,up.n,e.date).replace(/style="--c:[^"]*"/,"")}</div>`:''}</div>`;
-  f.hidden=false;return new Promise(r=>{const c=setTimeout(()=>f.querySelector('.t').classList.add('cut'),290),end=()=>{clearTimeout(c);clearTimeout(t);f.hidden=true;f.innerHTML='';f.onclick=null;r()},t=setTimeout(end,up?1000:650);f.onclick=end});
+  f.hidden=false;new Promise(r=>{const c=setTimeout(()=>f.querySelector('.t').classList.add('cut'),290),end=()=>{clearTimeout(c);clearTimeout(t);f.hidden=true;f.innerHTML='';f.onclick=null;r()},t=setTimeout(end,up?800:450);f.onclick=end});
 }
 let tt;function toast(m,act,fn){const t=$('toast');clearTimeout(tt);t.innerHTML=`<span>${esc(m)}</span>${act?`<button>${esc(act)}</button>`:''}`;t.hidden=false;if(act)t.querySelector('button').onclick=()=>{t.hidden=true;fn()};tt=setTimeout(()=>t.hidden=true,act?7000:3500)}
 
@@ -265,7 +282,7 @@ all('#nav [data-v]').forEach(b=>b.onclick=()=>{sel='';show(b.dataset.v)});$('nNe
 $('prevB').onclick=()=>{ym=shift(day().slice(0,7),-1);show('submit')};
 $('quick').onclick=e=>{const b=e.target.closest('[data-q]');if(!b)return;const q=b.dataset.q;openForm(again(q==='last'?[...entries].sort((a,b)=>(b.at||0)-(a.at||0))[0]:quick[+q]))};
 for(const i of ['rows','checks'])$(i).onclick=e=>{const b=e.target.closest('[data-id]'),x=b&&entries.find(y=>y.id===b.dataset.id);if(x)openForm(x,x.id)};
-let pw=Promise.resolve();const saveProfile=o=>{Object.assign(profile,o);if(!db)return;const body={...profile};pw=pw.then(()=>slow(db.doc(`${base}/profile`).set(body))).catch(fail)};
+const saveProfile=o=>{Object.assign(profile,o);if(db)write('profile',{...profile})};
 for(const k of ['dept','name'])$(k).onchange=()=>{if(!ready){toast('読み込みが終わってから入力してください');return}saveProfile({[k]:$(k).value.trim()});render()};
 $('fxOn').onchange=()=>{if(ready)saveProfile({fx:$('fxOn').checked})};
 const XM='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -278,8 +295,8 @@ $('files').onclick=async e=>{
     const who=$('name').value.replace(/[\s\\/:*?"<>|]/g,''),name=`出張旅費精算書_${who?who+'_':''}${mName(m)}${n>1?'_'+(i+1):''}.xlsx`;
     if(share)await navigator.share({files:[new File([data],name,{type:XM})],title:$('mSub').textContent,text:$('mBody').textContent});else saveFile(name,data);
     saved.add(s+i);const old=!profile.backupAt||profile.backupAt.slice(0,7)<day().slice(0,7);toast(share?'共有しました':'Excelを保存しました',old?'控えも書き出す':'',()=>$('bkOut').click());
-    if(l.every((_,k)=>saved.has(s+Math.floor(k/MAX))))await db.doc(`${base}/lists/months/${m}`).set({sig:s,at:Date.now()});
-  }catch(x){toast(x?.name==='AbortError'?'共有を中止しました':'Excelを作れませんでした：'+(x?.message||'保存に失敗しました'))}
+    if(l.every((_,k)=>saved.has(s+Math.floor(k/MAX))))write(`lists/months/${m}`,{sig:s,at:Date.now()});
+  }catch(x){toast(x?.name==='AbortError'?'共有を中止しました':`Excelを保存できませんでした（${x?.name||''} ${x?.message||''}）`)}
   busy=false;
 };
 $('tplIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f||!db)return;try{const t=await readTemplate(f);await Store.setFile('template',{name:f.name,files:t});tpl=t;tplName=f.name;toast('様式を読み込みました')}catch(x){toast(x?.user?x.message:'様式を読み込めませんでした')}render()};
@@ -305,9 +322,9 @@ const status=t=>{$('status').hidden=!t;$('stxt').textContent=t||''};
 async function connect(){
   try{await Store.open();const t=await Store.getFile('template');if(t){tpl=t.files;tplName=t.name}}catch{status('この端末に保存できません。プライベートブラウズを終了して開き直してください。');return}
   const got=new Set(),rows=s=>s.docs.map(x=>({...x.data(),id:x.id}));
-  const on=(k,ref,fn)=>ref.onSnapshot(s=>{fn(s);got.add(k);if(got.size<5)return;if(!ready){ready=true;db=Store;status('')}if(view==='new'){renderQuick();if(!document.activeElement?.matches('input'))sync()}else render()});
+  let rq=0;const on=(k,ref,fn)=>ref.onSnapshot(s=>{fn(s);got.add(k);if(got.size<5)return;if(!ready){ready=true;db=Store;status('');flush()}if(rq)return;rq=requestAnimationFrame(()=>{rq=0;derive();if(view==='new'){renderQuick();if(!document.activeElement?.matches('input'))sync()}else render()})});
   const L=k=>Store.collection(`${base}/lists/${k}`);
-  on('e',L('entries'),s=>entries=rows(s));on('r',L('routes'),s=>routes=rows(s));on('s',L('places'),s=>places_=Object.fromEntries(rows(s).map(x=>[x.id,x])));on('m',L('months'),s=>months=Object.fromEntries(rows(s).map(x=>[x.id,x])));on('p',Store.doc(`${base}/profile`),s=>profile={...s.data()});
+  on('e',L('entries'),s=>rawE=rows(s));on('r',L('routes'),s=>rawR=rows(s));on('s',L('places'),s=>rawS=rows(s));on('m',L('months'),s=>rawM=rows(s));on('p',Store.doc(`${base}/profile`),s=>rawP={...s.data()});
 }
 let d;try{d=JSON.parse(localStorage.getItem('kippu-draft'))}catch{}
 const v0=location.hash.slice(1);

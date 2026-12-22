@@ -7,6 +7,7 @@
   "scope": "./",
   "display": "standalone",
   "background_color": "#2f3133",
+  "id": "./",
   "theme_color": "#faf6ec",
   "icons": [
     {
@@ -25,6 +26,5 @@
       "type": "image/png",
       "purpose": "maskable"
     }
-  ],
-  "id": "./"
+  ]
 }
