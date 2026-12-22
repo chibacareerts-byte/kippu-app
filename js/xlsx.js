@@ -21,6 +21,15 @@ const firstSheet=tpl=>{const g=n=>tpl.find(f=>f.name===n)?.text||'';const id=(g(
 window.firstSheet=firstSheet;
 window.buildXlsx=(tpl,{dept,name,rows})=>{
   const SN=firstSheet(tpl);let sh=tpl.find(f=>f.name===SN).text;
+  let sty=tpl.find(f=>f.name==='xl/styles.xml')?.text||'';const dcache={};
+  const dateFmt=()=>{const m=[...sty.matchAll(/<numFmt\b[^>]*numFmtId="(\d+)"[^>]*formatCode="([^"]*)"/g)].find(x=>/月/.test(x[2])&&/日/.test(x[2])&&/d/.test(x[2]));if(m)return m[1];
+    const id=Math.max(199,...[...sty.matchAll(/numFmtId="(\d+)"/g)].map(x=>+x[1]))+1,nf=`<numFmt numFmtId="${id}" formatCode="m&quot;月&quot;d&quot;日&quot;"/>`;
+    sty=/<numFmts\b/.test(sty)?sty.replace(/<numFmts\b[^>]*>/,t=>t.replace(/count="\d+"/,c=>`count="${+c.match(/\d+/)[0]+1}"`)+nf):sty.replace(/(<styleSheet\b[^>]*>)/,`$1<numFmts count="1">${nf}</numFmts>`);return String(id)};
+  const dateStyle=si=>{if(!sty)return si;if(dcache[si]!=null)return dcache[si];const b=sty.match(/<cellXfs\b[^>]*>([\s\S]*?)<\/cellXfs>/);if(!b)return si;
+    const xs=b[1].match(/<xf\b[^>]*?(?:\/>|>[\s\S]*?<\/xf>)/g)||[],base=xs[+si]||'<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>',id=dateFmt();
+    const nx=base.replace(/^<xf\b[^>]*>/,t=>t.replace(/\snumFmtId="\d+"/,'').replace(/\sapplyNumberFormat="\d+"/,'').replace(/^<xf/,`<xf numFmtId="${id}" applyNumberFormat="1"`));
+    sty=sty.replace(/<cellXfs\b[^>]*>[\s\S]*?<\/cellXfs>/,blk=>blk.replace(/<\/cellXfs>$/,nx+'</cellXfs>').replace(/^<cellXfs\b[^>]*>/,t=>t.replace(/count="\d+"/,`count="${xs.length+1}"`)));return dcache[si]=String(xs.length)};
+  const setDateStyle=ref=>{const m=sh.match(cellRe(ref));if(!m)return;const si=(m[0].match(/^<c\b[^>]*\ss="(\d+)"/)||[])[1]||'0',ns=dateStyle(si);sh=sh.replace(m[0],()=>m[0].replace(/^<c\b[^>]*>/,t=>/\ss="\d+"/.test(t)?t.replace(/\ss="\d+"/,` s="${ns}"`):t.replace(/^<c\b/,`<c s="${ns}"`)))};
   const cn=ref=>[...ref.replace(/\d+/g,'')].reduce((a,c)=>a*26+c.charCodeAt(0)-64,0);
   const cellRe=ref=>new RegExp(`<c\\b(?=[^>]*\\br="${ref}")[^>]*?(?:/>|>[\\s\\S]*?</c>)`);
   const rowRe=n=>new RegExp(`<row\\b(?=[^>]*\\br="${n}")[^>]*?(?:/>|>[\\s\\S]*?</row>)`);
@@ -28,7 +37,7 @@ window.buildXlsx=(tpl,{dept,name,rows})=>{
   const put=(ref,v)=>{
     if(v===''||v==null)return;const m=sh.match(cellRe(ref));
     if(m){const st=(m[0].match(/\bs="\d+"/)||[''])[0];
-      if(/<f[\s>]/.test(m[0])){const c=m[0].replace(/<v>[^<]*<\/v>/,'').replace(/\st="[^"]*"/,'').replace(/(<\/f>|<f\b[^>]*\/>)/,`$1<v>${x(v)}</v>`);sh=sh.replace(m[0],()=>typeof v==='string'?c.replace(/^<c\b/,'<c t="str"'):c);return}
+      if(/<f[\s>]/.test(m[0])){const c=m[0].replace(/<v>[^<]*<\/v>/,'').replace(/^<c\b[^>]*>/,t=>t.replace(/\st="[^"]*"/,'')).replace(/(<\/f>|<f\b[^>]*\/>)/,`$1<v>${x(v)}</v>`);sh=sh.replace(m[0],()=>typeof v==='string'?c.replace(/^<c\b/,'<c t="str"'):c);return}
       sh=sh.replace(m[0],()=>`<c r="${ref}"${st?' '+st:''}`+body(v));return}
     const n=+ref.match(/\d+/)[0],cell=`<c r="${ref}"`+body(v),rm=sh.match(rowRe(n));
     if(rm){if(rm[0].endsWith('/>')){sh=sh.replace(rm[0],()=>rm[0].slice(0,-2)+'>'+cell+'</row>');return}
@@ -39,12 +48,12 @@ window.buildXlsx=(tpl,{dept,name,rows})=>{
   };
   put('B4',dept);put('B5',name);let total=0;
   rows.forEach((e,i)=>{const r=8+i,sum=e.amount*(e.dir==='往復'?2:1);total+=sum;
-    put('A'+r,Date.parse(e.date+'T00:00:00Z')/864e5+25569);put('B'+r,e.kind);put('C'+r,e.receipt);put('D'+r,e.payee);put('E'+r,e.from);put('G'+r,e.to);put('H'+r,e.amount);
+    put('A'+r,Date.parse(e.date+'T00:00:00Z')/864e5+25569);setDateStyle('A'+r);put('B'+r,e.kind);put('C'+r,e.receipt);put('D'+r,e.payee);put('E'+r,e.from);put('G'+r,e.to);put('H'+r,e.amount);
     put('I'+r,{片道:'片 道',往復:'往 復'}[e.dir]||'');put('K'+r,e.visit);put('L'+r,e.memo);
     put('F'+r,{片道:'⇒',往復:'⇔'}[e.dir]||'/');put('J'+r,sum)});
   put('K5',total);
   const enc=new TextEncoder();
-  return zip(tpl.map(f=>[f.name,f.b64?Uint8Array.from(atob(f.b64),c=>c.charCodeAt(0)):enc.encode(f.name===SN?sh.replace(/ spans="[^"]*"/g,''):f.name==='xl/workbook.xml'?f.text.replace(/<calcPr\b(?![^>]*fullCalcOnLoad)/,'<calcPr fullCalcOnLoad="1"'):f.name==='xl/_rels/workbook.xml.rels'?f.text.replace(/<Relationship\b[^>]*calcChain[^>]*\/>/g,''):f.name==='[Content_Types].xml'?f.text.replace(/<Override\b[^>]*calcChain[^>]*\/>/g,''):f.text)]).filter(([n])=>n!=='xl/calcChain.xml'));
+  return zip(tpl.map(f=>[f.name,f.b64?Uint8Array.from(atob(f.b64),c=>c.charCodeAt(0)):enc.encode(f.name===SN?sh.replace(/ spans="[^"]*"/g,''):f.name==='xl/styles.xml'&&sty?sty:f.name==='xl/workbook.xml'?(/<calcPr\b/.test(f.text)?f.text.replace(/<calcPr\b(?![^>]*fullCalcOnLoad)/,'<calcPr fullCalcOnLoad="1"'):f.text.replace(/(<\/definedNames>|<\/sheets>)/,'$1<calcPr fullCalcOnLoad="1"/>')):f.name==='xl/_rels/workbook.xml.rels'?f.text.replace(/<Relationship\b[^>]*calcChain[^>]*\/>/g,''):f.name==='[Content_Types].xml'?f.text.replace(/<Override\b[^>]*calcChain[^>]*\/>/g,''):f.text)]).filter(([n])=>n!=='xl/calcChain.xml'));
 };
 
 }
